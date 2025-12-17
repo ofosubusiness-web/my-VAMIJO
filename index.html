@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VAMIJO - Ride, Eats & Payments</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <!-- PWA & Icons -->
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="assets/icons/logo.png">
+    <link rel="apple-touch-icon" href="assets/icons/logo.png">
+    <meta name="theme-color" content="#007bff">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+    <script>
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/service-worker.js');
+      }
+    </script>
+
+    <style>
+      .payment-box {
+        background: white;
+        padding: 20px;
+        border-radius: 12px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        margin: 20px;
+        max-width: 400px;
+      }
+      .payment-option {
+        display: flex;
+        align-items: center;
+        padding: 15px;
+        margin: 10px 0;
+        background: #f8f9fa;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      .payment-option.selected {
+        background: #e3f2fd;
+        border: 2px solid #007bff;
+      }
+      .payment-option img {
+        width: 50px;
+        margin-right: 15px;
+      }
+      header h1 {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 28px;
+      }
+      header img.logo {
+        height: 50px;
+        border-radius: 12px;
+      }
+    </style>
+</head>
+<body>
+    <div id="loginScreen">
+        <div class="login-box">
+            <h1 style="display:flex;align-items:center;gap:12px;">
+                <img src="assets/icons/logo.png" alt="VAMIJO Logo" class="logo">
+                VAMIJO
+            </h1>
+            <p><strong>Welcome back!</strong></p>
+            <input type="text" id="username" placeholder="Username" value="customer">
+            <input type="password" id="password" placeholder="Password" value="1234">
+            <button onclick="login()">Login</button>
+            <p><small>Try: customer / 1234 → Customer<br>driver1 / 1234 → Driver</small></p>
+        </div>
+    </div>
+
+    <div id="app" style="display:none;">
+        <header>
+            <h1>
+                <img src="assets/icons/logo.png" alt="VAMIJO Logo" class="logo">
+                VAMIJO <span id="userRole"></span>
+            </h1>
+            <nav id="customerNav">
+                <button onclick="showSection('ride')">Ride</button>
+                <button onclick="showSection('track')">Track</button>
+                <button onclick="showSection('payment')">Payment</button>
+                <button onclick="logout()">Logout</button>
+            </nav>
+            <div id="driverNav" style="display:none;">
+                <h2>Driver Dashboard</h2>
+                <button onclick="goOnline()" id="onlineBtn">Go Online</button>
+                <button onclick="showSection('earnings')">Earnings</button>
+                <button onclick="logout()">Logout</button>
+            </div>
+        </header>
+
+        <section id="ride">
+            <h2>Book a Ride</h2>
+            <button onclick="getCurrentLocation()">📍 Use My Location</button>
+            <input id="pickup" placeholder="Pickup location">
+            <p><strong>Fare Estimate:</strong> <span id="fare">GHS 45.00</span></p>
+            <button onclick="requestRide()" style="background:#007bff;color:white;padding:15px;font-size:18px;">Request Ride & Pay</button>
+            <div id="map" style="height:300px;margin-top:20px;"></div>
+        </section>
+
+        <section id="track" style="display:none;">
+            <h2>Live Tracking</h2>
+            <div id="trackMap" style="height:400px;border:2px solid #007bff;border-radius:8px;"></div>
+            <p><strong>Status:</strong> <span id="trackStatus">Waiting...</span></p>
+            <p><strong>Paid:</strong> <span id="paidStatus" style="color:green;font-weight:bold;">GHS 45.00 via Mobile Money</span></p>
+        </section>
+
+        <section id="payment" style="display:none;">
+            <h2>Payment Methods</h2>
+            <div class="payment-box">
+                <h3>Select Payment Method</h3>
+                <div class="payment-option selected" onclick="selectPayment('mtm')">
+                    <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/1/19/MTN_MoMo_logo.svg/256px-MTN_MoMo_logo.svg.png" alt="MTN MoMo">
+                    <div>
+                        <strong>MTN Mobile Money</strong><br>
+                        <small>Recommended • Instant</small>
+                    </div>
+                </div>
+                <div class="payment-option" onclick="selectPayment('vodafone')">
+                    <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/1/1f/Vodafone_Cash_logo.svg/256px-Vodafone_Cash_logo.svg.png" alt="Vodafone Cash">
+                    <div>
+                        <strong>Vodafone Cash</strong><br>
+                        <small>Fast & Secure</small>
+                    </div>
+                </div>
+                <div class="payment-option" onclick="selectPayment('airtel')">
+                    <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/AirtelTigo_Money_logo.svg/256px-AirtelTigo_Money_logo.svg.png" alt="AirtelTigo Money">
+                    <div>
+                        <strong>AirtelTigo Money</strong><br>
+                        <small>Easy payment</small>
+                    </div>
+                </div>
+                <hr>
+                <input type="tel" id="phoneNumber" placeholder="Enter phone number" value="0241234567" style="width:100%;padding:12px;margin:10px 0;">
+                <button onclick="simulatePayment()" style="width:100%;background:#28a745;color:white;padding:15px;font-size:18px;border:none;border-radius:8px;">
+                    Pay GHS <span id="payAmount">45.00</span>
+                </button>
+            </div>
+        </section>
+
+        <section id="earnings" style="display:none;">
+            <h2>Driver Earnings</h2>
+            <div style="background:white;padding:20px;border-radius:12px;margin:20px;">
+                <p><strong>Today:</strong> GHS 245.00</p>
+                <p><strong>This Week:</strong> GHS 1,450.00</p>
+                <p><strong>Total Paid Out:</strong> GHS 8,720.00</p>
+                <button style="background:#28a745;color:white;padding:15px;width:100%;margin-top:20px;">Withdraw to Mobile Money</button>
+            </div>
+        </section>
+
+        <section id="driverDashboard" style="display:none;">
+            <h2>Live Incoming Trips</h2>
+            <div id="tripRequests"></div>
+        </section>
+    </div>
+
+    <script>
+        let currentUser = null;
+        let ws = null;
+        let userLocation = null;
+        let selectedProvider = 'mtm';
+        let fareAmount = 45.00;
+
+        function selectPayment(provider) {
+            selectedProvider = provider;
+            document.querySelectorAll('.payment-option').forEach(el => el.classList.remove('selected'));
+            event.currentTarget.classList.add('selected');
+        }
+
+        function simulatePayment() {
+            const phone = document.getElementById('phoneNumber').value;
+            if (!phone || phone.length < 
